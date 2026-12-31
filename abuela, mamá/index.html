@@ -1,0 +1,681 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>En Tu Memoria, Abuela</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            -webkit-tap-highlight-color: transparent;
+        }
+        html, body {
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background: #060a14;
+            color: #f4f6fb;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Georgia, serif;
+        }
+
+        /* Fondo nocturno con luna, estrellas y globos con velas */
+        .sky {
+            position: fixed;
+            inset: 0;
+            background:
+                radial-gradient(circle at 72% 22%, rgba(255, 248, 220, 0.22) 0%, rgba(120, 148, 198, 0.08) 34%, transparent 65%),
+                linear-gradient(180deg, #050914 0%, #0d192e 48%, #18273d 78%, #121d2b 100%);
+            z-index: 0;
+            overflow: hidden;
+        }
+        .star-dot {
+            position: absolute;
+            border-radius: 50%;
+            background: #eef4ff;
+            animation: twinkle var(--d, 3.5s) ease-in-out infinite;
+            opacity: 0.3;
+        }
+        @keyframes twinkle {
+            0%, 100% { opacity: 0.22; transform: scale(0.85); }
+            50% { opacity: 0.95; transform: scale(1.25); }
+        }
+
+        /* Luna llena */
+        .moon {
+            position: fixed;
+            top: 9%;
+            right: 14%;
+            width: clamp(82px, 21vw, 118px);
+            height: clamp(82px, 21vw, 118px);
+            border-radius: 50%;
+            background:
+                radial-gradient(circle at 34% 38%, rgba(145, 140, 128, 0.25) 0%, transparent 28%),
+                radial-gradient(circle at 64% 58%, rgba(130, 126, 116, 0.22) 0%, transparent 32%),
+                radial-gradient(circle at 42% 35%, #fffef8 0%, #f3ead3 60%, #d8cbb0 100%);
+            box-shadow:
+                0 0 26px 5px rgba(255, 246, 214, 0.55),
+                0 0 70px 22px rgba(185, 208, 245, 0.2);
+            z-index: 1;
+            pointer-events: none;
+        }
+
+        /* Canvas de globos de cantoya con velas y chispas */
+        #lanterns-canvas {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 2;
+            pointer-events: none;
+        }
+
+        /* Siluetas de lirios blancos en la base */
+        .lilies-footer {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            width: 100%;
+            height: 145px;
+            z-index: 3;
+            pointer-events: none;
+        }
+        .lilies-footer svg {
+            width: 100%;
+            height: 100%;
+            display: block;
+        }
+
+        /* Pantalla de inicio */
+        #intro-screen {
+            position: fixed;
+            inset: 0;
+            z-index: 20;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 24px 20px 80px;
+            text-align: center;
+            transition: opacity 0.9s ease, visibility 0.9s ease;
+        }
+        #intro-screen.hidden {
+            opacity: 0;
+            visibility: hidden;
+            pointer-events: none;
+        }
+        .year-badge {
+            font-size: 12px;
+            letter-spacing: 3.5px;
+            text-transform: uppercase;
+            color: #d7e4f8;
+            margin-bottom: 10px;
+            text-shadow: 0 2px 10px rgba(0, 0, 0, 0.8);
+        }
+        .intro-title {
+            font-family: Georgia, "Times New Roman", serif;
+            font-style: italic;
+            font-size: clamp(32px, 8.5vw, 52px);
+            color: #f8faff;
+            text-shadow: 0 0 18px rgba(210, 225, 255, 0.4), 0 4px 16px rgba(0, 0, 0, 0.8);
+            margin-bottom: 10px;
+            line-height: 1.15;
+        }
+        .intro-sub {
+            font-size: clamp(13.5px, 3.6vw, 15px);
+            color: rgba(232, 240, 252, 0.9);
+            max-width: 340px;
+            line-height: 1.6;
+            margin-bottom: 24px;
+            font-family: sans-serif;
+            text-shadow: 0 2px 8px rgba(0, 0, 0, 0.85);
+        }
+        .open-btn {
+            padding: 14px 32px;
+            border-radius: 999px;
+            border: 1px solid rgba(216, 228, 248, 0.72);
+            background: rgba(14, 24, 44, 0.86);
+            color: #f4f7ff;
+            font-family: Georgia, "Times New Roman", serif;
+            font-size: 13px;
+            font-weight: 600;
+            letter-spacing: 1.6px;
+            text-transform: uppercase;
+            cursor: pointer;
+            box-shadow: 0 10px 26px rgba(0, 0, 0, 0.65);
+        }
+        .open-btn:active { transform: scale(0.95); }
+
+        /* Escena de recuerdo */
+        #memory-screen {
+            position: fixed;
+            inset: 0;
+            z-index: 10;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 1s ease;
+        }
+        #memory-screen.active {
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        /* Sobre plateado-marfil */
+        .envelope-stage {
+            position: fixed;
+            inset: 0;
+            z-index: 16;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px 16px 86px;
+            pointer-events: none;
+            transition: opacity 0.6s ease, transform 0.6s ease;
+        }
+        .envelope-stage.hidden {
+            opacity: 0;
+            pointer-events: none;
+            transform: scale(0.92) translateY(18px);
+        }
+        .envelope-btn {
+            pointer-events: auto;
+            background: none;
+            border: none;
+            cursor: pointer;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 16px;
+        }
+        .envelope {
+            position: relative;
+            width: min(310px, 84vw);
+            height: min(196px, 53vw);
+            background: linear-gradient(160deg, #eef2f8 0%, #d4dce9 100%);
+            border: 2px solid #8a9bb8;
+            border-radius: 6px;
+            box-shadow: 0 22px 48px rgba(0, 0, 0, 0.72);
+            perspective: 900px;
+        }
+        .envelope-flap {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: linear-gradient(180deg, #f7f9fc 0%, #dce3ef 100%);
+            clip-path: polygon(0 0, 100% 0, 50% 56%);
+            transform-origin: top center;
+            transition: transform 0.85s cubic-bezier(0.4, 0, 0.2, 1);
+            z-index: 4;
+        }
+        .envelope-front {
+            position: absolute;
+            inset: 0;
+            z-index: 3;
+            background: linear-gradient(180deg, #e3e9f3 0%, #c8d2e3 100%);
+            clip-path: polygon(0 100%, 50% 48%, 100% 100%);
+        }
+        .envelope-seal {
+            position: absolute;
+            top: 52%; left: 50%;
+            transform: translate(-50%, -50%);
+            width: 50px; height: 50px;
+            border-radius: 50%;
+            background: radial-gradient(circle at 35% 30%, #7f95b8 0%, #52678a 65%, #32415c 100%);
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+            display: flex; align-items: center; justify-content: center;
+            color: #f4f7ff; font-size: 18px;
+            border: 2px solid #3c4e6e;
+            z-index: 5;
+            transition: opacity 0.35s ease;
+        }
+        .envelope.opening .envelope-flap { transform: rotateX(180deg); z-index: 1; }
+        .envelope.opening .envelope-seal { opacity: 0; }
+        .envelope-hint {
+            padding: 10px 22px;
+            border-radius: 999px;
+            border: 1px solid rgba(196, 212, 238, 0.65);
+            background: rgba(12, 20, 38, 0.88);
+            color: #eef3fc;
+            font-family: Georgia, "Times New Roman", serif;
+            font-style: italic;
+            font-size: 14px;
+        }
+
+        /* Carta de memoria */
+        .letter-wrap {
+            position: fixed;
+            inset: 0;
+            z-index: 17;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 18px 14px 86px;
+            pointer-events: none;
+        }
+        .card-scroll {
+            pointer-events: none;
+            width: 100%;
+            max-width: 440px;
+            max-height: 76vh;
+            overflow-y: auto;
+            -webkit-overflow-scrolling: touch;
+            padding: 26px 22px;
+            border-radius: 10px;
+            color: #1f293d;
+            background: linear-gradient(160deg, #f8faff 0%, #eaf0f8 60%, #dce5f2 100%);
+            border: 2px solid #8fa2c2;
+            box-shadow: 0 22px 58px rgba(0, 0, 0, 0.8), inset 0 0 32px rgba(105, 126, 162, 0.22);
+            transform: translateY(34px) scale(0.92);
+            opacity: 0;
+            transition: transform 0.85s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.65s ease;
+        }
+        .card-scroll.show {
+            pointer-events: auto;
+            transform: translateY(0) scale(1);
+            opacity: 1;
+        }
+        .letter-header {
+            text-align: center;
+            font-family: Georgia, "Times New Roman", serif;
+            font-style: italic;
+            font-size: 26px;
+            color: #253654;
+            margin-bottom: 4px;
+        }
+        .letter-sub {
+            text-align: center;
+            font-size: 12px;
+            letter-spacing: 1.5px;
+            text-transform: uppercase;
+            color: #5c7094;
+            margin-bottom: 16px;
+        }
+        .letter-text {
+            font-family: Georgia, "Times New Roman", serif;
+            font-size: 14.5px;
+            line-height: 1.78;
+            color: #1f293d;
+            display: flex;
+            flex-direction: column;
+            gap: 13px;
+        }
+        .letter-closing {
+            margin-top: 20px;
+            text-align: center;
+            font-family: Georgia, "Times New Roman", serif;
+            font-style: italic;
+            font-weight: 700;
+            font-size: 19px;
+            color: #364c73;
+        }
+
+        /* Marco fotográfico al final de la carta */
+        .photo-frame {
+            margin-top: 18px;
+            padding: 10px;
+            background: #ffffff;
+            border: 1px solid #b5c3da;
+            border-radius: 6px;
+            box-shadow: 0 8px 20px rgba(24, 38, 66, 0.16);
+            text-align: center;
+        }
+        .photo-frame img {
+            width: 100%;
+            max-height: 240px;
+            object-fit: cover;
+            border-radius: 4px;
+            display: none;
+        }
+        .photo-frame.has-photo img {
+            display: block;
+        }
+        .photo-placeholder {
+            padding: 24px 12px;
+            border: 1px dashed #9fb0cc;
+            border-radius: 4px;
+            color: #4f6385;
+            font-size: 13px;
+            font-family: sans-serif;
+        }
+        .photo-frame.has-photo .photo-placeholder {
+            display: none;
+        }
+        .photo-actions {
+            margin-top: 10px;
+            display: flex;
+            gap: 8px;
+            justify-content: center;
+            flex-wrap: wrap;
+        }
+        .photo-btn {
+            padding: 7px 14px;
+            border-radius: 999px;
+            border: 1px solid #6b81a6;
+            background: #eef3fa;
+            color: #253654;
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+        .photo-btn.secondary {
+            background: transparent;
+            color: #5c7094;
+        }
+
+        /* Barra inferior */
+        .bottom-bar {
+            position: fixed;
+            bottom: 16px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 18;
+            display: flex;
+            gap: 10px;
+            width: calc(100% - 32px);
+            max-width: 440px;
+        }
+        .action-pill {
+            flex: 1;
+            padding: 11px 14px;
+            border-radius: 999px;
+            border: 1px solid rgba(196, 212, 238, 0.55);
+            background: rgba(12, 20, 38, 0.88);
+            color: #eef3fc;
+            font-family: Georgia, "Times New Roman", serif;
+            font-size: 12.5px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="sky" id="stars"></div>
+    <div class="moon" aria-hidden="true"></div>
+    <canvas id="lanterns-canvas"></canvas>
+
+    <!-- Lirios blancos en la base -->
+    <div class="lilies-footer" aria-hidden="true">
+        <svg viewBox="0 0 800 160" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
+            <path d="M0,160 L0,118 Q180,96 400,116 T800,112 L800,160 Z" fill="#0b131f"/>
+            <g transform="translate(88, 102)">
+                <path d="M0,58 Q-6,25 0,0" stroke="#2d4a3e" stroke-width="4" fill="none"/>
+                <ellipse cx="0" cy="-16" rx="9" ry="18" fill="#f7f9fc"/>
+                <ellipse cx="-16" cy="-4" rx="9" ry="17" fill="#e6ecf5" transform="rotate(-55 -16 -4)"/>
+                <ellipse cx="16" cy="-4" rx="9" ry="17" fill="#e6ecf5" transform="rotate(55 16 -4)"/>
+                <circle cx="0" cy="0" r="4" fill="#e6c36a"/>
+            </g>
+            <g transform="translate(712, 104)">
+                <path d="M0,56 Q6,24 0,0" stroke="#2d4a3e" stroke-width="4" fill="none"/>
+                <ellipse cx="0" cy="-16" rx="9" ry="18" fill="#f7f9fc"/>
+                <ellipse cx="-16" cy="-4" rx="9" ry="17" fill="#e6ecf5" transform="rotate(-55 -16 -4)"/>
+                <ellipse cx="16" cy="-4" rx="9" ry="17" fill="#e6ecf5" transform="rotate(55 16 -4)"/>
+                <circle cx="0" cy="0" r="4" fill="#e6c36a"/>
+            </g>
+        </svg>
+    </div>
+
+    <div id="intro-screen">
+        <div class="year-badge">✦ Cierre 2026 &bull; Siempre Contigo ✦</div>
+        <h1 class="intro-title">Para Ti, Madre</h1>
+        <p class="intro-sub">Dos años desde tu partida, y este fin de año también va con tu recuerdo.</p>
+        <button class="open-btn" id="open-btn">Abrir recuerdo</button>
+    </div>
+
+    <div id="memory-screen">
+        <div class="envelope-stage" id="envelope-stage">
+            <button class="envelope-btn" id="open-envelope-btn" aria-label="Abrir sobre">
+                <div class="envelope" id="envelope">
+                    <div class="envelope-front"></div>
+                    <div class="envelope-flap"></div>
+                    <div class="envelope-seal">✦</div>
+                </div>
+                <div class="envelope-hint">Toca el sobre para leer</div>
+            </button>
+        </div>
+
+        <div class="letter-wrap">
+            <div class="card-scroll" id="letter-card">
+                <h2 class="letter-header">Feliz Año Nuevo, Madre</h2>
+                <div class="letter-sub">31 de diciembre de 2026</div>
+                <div class="letter-text">
+                    <p>Madre, ya van dos años sin escuchar tu voz, pero este cierre de 2026 no quise dejarlo pasar sin hablarte un rato. El tiempo sigue avanzando y hay etapas nuevas, pero tu lugar en mi memoria no cambia.</p>
+                    <p>Gracias por todo el cariño que me diste, por tus consejos, por los momentos sencillos en casa y por enseñarme a valorar a la familia. A veces en medio de los cambios de la vida me gustaría poder contarte cómo voy.</p>
+                    <p>Al recibir el 2027 te llevo conmigo como una calma silenciosa. Descansa en paz, Madre; aquí seguimos recordándote con gratitud.</p>
+                </div>
+                <div class="letter-closing">Siempre en mi memoria.</div>
+
+                <!-- Espacio para la foto al final de la carta -->
+                <div class="photo-frame" id="photo-frame">
+                    <img id="memory-photo" alt="Foto de recuerdo de mi Madre">
+                    <div class="photo-placeholder">Aquí puedes colocar una foto de recuerdo</div>
+                    <input type="file" id="photo-input" accept="image/*" style="display: none;">
+                    <div class="photo-actions">
+                        <button class="photo-btn" id="pick-photo-btn" type="button">📷 Elegir foto de recuerdo</button>
+                        <button class="photo-btn secondary" id="clear-photo-btn" type="button" style="display: none;">Quitar</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="bottom-bar">
+            <button class="action-pill" id="more-lanterns-btn">🏮 Soltar globo</button>
+            <button class="action-pill" id="toggle-letter-btn" style="display: none;">🙈 Ver solo el cielo</button>
+        </div>
+    </div>
+
+    <script>
+        (function createStars() {
+            const container = document.getElementById('stars');
+            for (let i = 0; i < 120; i++) {
+                const s = document.createElement('div');
+                s.className = 'star-dot';
+                const size = (Math.random() * 1.7 + 0.7).toFixed(1);
+                s.style.width = size + 'px';
+                s.style.height = size + 'px';
+                s.style.left = (Math.random() * 100).toFixed(2) + '%';
+                s.style.top = (Math.random() * 82).toFixed(2) + '%';
+                s.style.setProperty('--d', (2.8 + Math.random() * 4).toFixed(1) + 's');
+                container.appendChild(s);
+            }
+        })();
+
+        const canvas = document.getElementById('lanterns-canvas');
+        const ctx = canvas.getContext('2d');
+        let w = 0, h = 0;
+        const lanterns = [];
+        const sparks = [];
+
+        function resizeCanvas() {
+            w = canvas.width = window.innerWidth || 360;
+            h = canvas.height = window.innerHeight || 640;
+        }
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+
+        function spawnLantern(customX, customY) {
+            const scale = 0.45 + Math.random() * 0.75;
+            lanterns.push({
+                x: customX !== undefined ? customX : (w * 0.08 + Math.random() * w * 0.84),
+                y: customY !== undefined ? customY : (h + 40),
+                vy: -(0.35 + Math.random() * 0.45) * scale,
+                swayPhase: Math.random() * Math.PI * 2,
+                swaySpeed: 0.008 + Math.random() * 0.01,
+                scale: scale,
+                alpha: 0.75 + Math.random() * 0.25
+            });
+        }
+
+        for (let i = 0; i < 16; i++) {
+            spawnLantern(Math.random() * w, Math.random() * h);
+        }
+
+        function drawLantern(l) {
+            ctx.save();
+            ctx.translate(l.x, l.y);
+            ctx.scale(l.scale, l.scale);
+            ctx.globalAlpha = l.alpha;
+
+            const glow = ctx.createRadialGradient(0, 6, 2, 0, 6, 42);
+            glow.addColorStop(0, 'rgba(255, 224, 148, 0.7)');
+            glow.addColorStop(0.5, 'rgba(245, 168, 78, 0.22)');
+            glow.addColorStop(1, 'rgba(245, 168, 78, 0)');
+            ctx.fillStyle = glow;
+            ctx.beginPath();
+            ctx.arc(0, 6, 42, 0, Math.PI * 2);
+            ctx.fill();
+
+            const bodyGrad = ctx.createLinearGradient(0, -24, 0, 18);
+            bodyGrad.addColorStop(0, '#ffe8b3');
+            bodyGrad.addColorStop(0.65, '#f4b860');
+            bodyGrad.addColorStop(1, '#c86d24');
+            ctx.fillStyle = bodyGrad;
+            ctx.beginPath();
+            ctx.moveTo(-11, -18);
+            ctx.quadraticCurveTo(-18, -2, -11, 15);
+            ctx.lineTo(11, 15);
+            ctx.quadraticCurveTo(18, -2, 11, -18);
+            ctx.quadraticCurveTo(0, -25, -11, -18);
+            ctx.closePath();
+            ctx.fill();
+
+            ctx.fillStyle = '#fff9dc';
+            ctx.beginPath();
+            ctx.ellipse(0, 10, 4.5, 6.5, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.restore();
+        }
+
+        let tick = 0;
+        function animateLanterns() {
+            requestAnimationFrame(animateLanterns);
+            tick++;
+            ctx.clearRect(0, 0, w, h);
+
+            if (tick % 140 === 0 && lanterns.length < 28) spawnLantern();
+
+            if (tick % 18 === 0) {
+                sparks.push({
+                    x: Math.random() * w,
+                    y: h * 0.25 + Math.random() * h * 0.6,
+                    vy: -(0.2 + Math.random() * 0.4),
+                    alpha: 0.7,
+                    r: 1 + Math.random() * 1.6
+                });
+            }
+
+            for (let i = sparks.length - 1; i >= 0; i--) {
+                const sp = sparks[i];
+                sp.y += sp.vy;
+                sp.alpha -= 0.0035;
+                if (sp.alpha <= 0) { sparks.splice(i, 1); continue; }
+                ctx.fillStyle = `rgba(255, 236, 179, ${sp.alpha.toFixed(3)})`;
+                ctx.beginPath();
+                ctx.arc(sp.x, sp.y, sp.r, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            for (let i = lanterns.length - 1; i >= 0; i--) {
+                const l = lanterns[i];
+                l.y += l.vy;
+                l.swayPhase += l.swaySpeed;
+                l.x += Math.sin(l.swayPhase) * 0.45;
+                drawLantern(l);
+                if (l.y < -70) {
+                    lanterns.splice(i, 1);
+                    spawnLantern();
+                }
+            }
+        }
+        requestAnimationFrame(animateLanterns);
+
+        const introScreen = document.getElementById('intro-screen');
+        const memoryScreen = document.getElementById('memory-screen');
+        const openBtn = document.getElementById('open-btn');
+        const envelopeStage = document.getElementById('envelope-stage');
+        const envelope = document.getElementById('envelope');
+        const openEnvelopeBtn = document.getElementById('open-envelope-btn');
+        const moreLanternsBtn = document.getElementById('more-lanterns-btn');
+        const toggleLetterBtn = document.getElementById('toggle-letter-btn');
+        const letterCard = document.getElementById('letter-card');
+
+        let letterVisible = true, envelopeOpened = false;
+
+        openBtn.addEventListener('click', () => {
+            introScreen.classList.add('hidden');
+            memoryScreen.classList.add('active');
+            spawnLantern(w * 0.35, h + 20);
+            setTimeout(() => spawnLantern(w * 0.65, h + 20), 300);
+        });
+
+        openEnvelopeBtn.addEventListener('click', () => {
+            if (envelopeOpened) return;
+            envelopeOpened = true;
+            envelope.classList.add('opening');
+            setTimeout(() => {
+                envelopeStage.classList.add('hidden');
+                letterCard.classList.add('show');
+                toggleLetterBtn.style.display = 'block';
+            }, 850);
+        });
+
+        moreLanternsBtn.addEventListener('click', () => {
+            spawnLantern();
+            setTimeout(() => spawnLantern(), 250);
+        });
+
+        toggleLetterBtn.addEventListener('click', () => {
+            letterVisible = !letterVisible;
+            letterCard.classList.toggle('show', letterVisible);
+            toggleLetterBtn.textContent = letterVisible ? '🙈 Ver solo el cielo' : '📜 Ver carta';
+        });
+
+        // Foto al final de la carta
+        const DEFAULT_PHOTO = "abuela.jpg.png";
+        const STORAGE_KEY = "abuela_2027_photo";
+        const photoFrame = document.getElementById('photo-frame');
+        const memoryPhoto = document.getElementById('memory-photo');
+        const photoInput = document.getElementById('photo-input');
+        const pickPhotoBtn = document.getElementById('pick-photo-btn');
+        const clearPhotoBtn = document.getElementById('clear-photo-btn');
+
+        function applyPhoto(src) {
+            if (src) {
+                memoryPhoto.src = src;
+                photoFrame.classList.add('has-photo');
+                clearPhotoBtn.style.display = 'inline-block';
+            } else {
+                memoryPhoto.removeAttribute('src');
+                photoFrame.classList.remove('has-photo');
+                clearPhotoBtn.style.display = 'none';
+            }
+        }
+
+        const savedPhoto = localStorage.getItem(STORAGE_KEY) || DEFAULT_PHOTO;
+        applyPhoto(savedPhoto);
+
+        pickPhotoBtn.addEventListener('click', () => photoInput.click());
+
+        photoInput.addEventListener('change', (e) => {
+            const file = e.target.files && e.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = () => {
+                const dataUrl = reader.result;
+                try {
+                    localStorage.setItem(STORAGE_KEY, dataUrl);
+                } catch (_) {}
+                applyPhoto(dataUrl);
+            };
+            reader.readAsDataURL(file);
+        });
+
+        clearPhotoBtn.addEventListener('click', () => {
+            localStorage.removeItem(STORAGE_KEY);
+            photoInput.value = "";
+            applyPhoto("");
+        });
+    </script>
+</body>
+</html>
